@@ -233,15 +233,15 @@ fun produceGeneratedMessages(producer: KafkaProducer<ByteArray, ByteArray>, topi
             )
             channel.send(producer.send(message));
             if (isCancelled()) {
-                channel.close()
+                channel.close(null) // argomento esplicito: senza, il compilatore chiama close$default, assente nel coroutines di IDEA 2026.2
                 return@launch
             }
         }
-        channel.close()
+        channel.close(null)
     }
     var failures = 0
     var futures = 0
-    runBlocking {
+    runBlocking(kotlin.coroutines.EmptyCoroutineContext) { // contesto esplicito: evita runBlocking$default, assente in IDEA 2026.2
         for (f in channel) {
             try {
                 f.get()
