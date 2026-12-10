@@ -91,33 +91,25 @@ class ConsumeDialog(topic: String, val config: KafkaStateComponent) : DialogWrap
         deserizalizerSubPanel.addLabelled("Clear prefix after decrypt", prefixAction)
         deserizalizerSubPanel.border = BorderFactory.createLineBorder(Color.GRAY, 1, true)
 
-        val methodSubPanel = JPanel(GridLayout(3, 5))
-        radios = arrayOf("Wait for ", "Recent ", "Specific message at ").map { JRadioButton(it) }
-        methodSubPanel.add(radios[0])
-        waitFor = JTextField(1.toString())
-        methodSubPanel.add(waitFor)
-        methodSubPanel.add(JLabel(" messages"))
-        polls = JTextField(10.toString())
-        methodSubPanel.add(polls)
-        methodSubPanel.add(JLabel(" 1s polls"))
-        methodSubPanel.add(JLabel(""))
-
-        methodSubPanel.add(radios[1])
-        decrement = JTextField(1.toString())
-        methodSubPanel.add(decrement)
-        methodSubPanel.add(JLabel(" messages"))
-        repeat(3) { methodSubPanel.add(JLabel("")) }
-        methodSubPanel.add(radios[2])
-        partition = JTextField()
-        methodSubPanel.add(partition)
-        methodSubPanel.add(JLabel(" partition"))
-        offset = JTextField()
-        methodSubPanel.add(offset)
-        methodSubPanel.add(JLabel(" offset"))
-
-        schemaRegistryUrl = JTextField(config.config["schema.registry.url"] ?: "")
-        methodSubPanel.add(schemaRegistryUrl)
-        methodSubPanel.add(JLabel(" schema registry url"))
+        radios = arrayOf("Wait for", "Recent", "Specific message at").map { JRadioButton(it) }
+        // stessa larghezza per i tre radio: i campi restano incolonnati
+        val radioWidth = radios.maxOf { it.preferredSize.width }
+        radios.forEach { it.preferredSize = Dimension(radioWidth, it.preferredSize.height) }
+        waitFor = JTextField(1.toString(), 5)
+        polls = JTextField(10.toString(), 5)
+        decrement = JTextField(1.toString(), 5)
+        partition = JTextField(5)
+        offset = JTextField(8)
+        schemaRegistryUrl = JTextField(config.config["schema.registry.url"] ?: "", 30)
+        fun row(vararg parts: java.awt.Component) =
+                JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 2)).apply { parts.forEach { add(it) } }
+        val methodSubPanel = JPanel().apply {
+            layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS)
+            add(row(radios[0], waitFor, JLabel("messages"), polls, JLabel("1s polls")))
+            add(row(radios[1], decrement, JLabel("messages, then new ones until Stop")))
+            add(row(radios[2], JLabel("partition"), partition, JLabel("offset"), offset))
+            add(row(JLabel("Schema registry URL"), schemaRegistryUrl))
+        }
 
         val radioGroup = ButtonGroup()
         radios.forEach {
