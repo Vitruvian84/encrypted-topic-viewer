@@ -1,10 +1,5 @@
 package org.kafkalytic.plugin
 
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.clients.consumer.KafkaConsumer
 import org.apache.kafka.clients.producer.KafkaProducer
@@ -208,12 +203,11 @@ inline fun withProducer(connection: Map<String, String>, compression: String, ba
     producer.close()
 }
 
-@OptIn(DelicateCoroutinesApi::class) // il lavoro dura quanto la produzione: non serve uno scope con ciclo di vita
+// Niente coroutines: le firme di runBlocking/Channel cambiano tra le versioni di IDEA e rompono la compatibilità binaria.
 fun produceGeneratedMessages(producer: KafkaProducer<ByteArray, ByteArray>, topic: String, template: String,
                              messageSize: Int, messageNumber: Int, delay: Long, header: String, isCancelled: () -> Boolean) {
-    val channel = Channel<Future<RecordMetadata>>()
-    GlobalScope.launch {
-        // this might be heavy CPU-consuming computation or async logic, we'll just send five squares
+    val pending = ArrayList<Future<RecordMetadata>>()
+    run {
         for (current in 1..messageNumber) {
             if (current > 0 && messageNumber > 100 && (current % (messageNumber / 100)) == 0) {
                 notify("Produced $current messages for topic $topic")
@@ -231,31 +225,25 @@ fun produceGeneratedMessages(producer: KafkaProducer<ByteArray, ByteArray>, topi
                 "message$current".toByteArray(), template.replace(RANDOM_PLACEHOLDER, value).toByteArray(),
                 createCustomHeader(header)
             )
-            channel.send(producer.send(message));
-            if (isCancelled()) {
-                channel.close(null) // argomento esplicito: senza, il compilatore chiama close$default, assente nel coroutines di IDEA 2026.2
-                return@launch
-            }
+            pending.add(producer.send(message))
+            if (isCancelled()) return@run
         }
-        channel.close(null)
     }
     var failures = 0
     var futures = 0
-    runBlocking(kotlin.coroutines.EmptyCoroutineContext) { // contesto esplicito: evita runBlocking$default, assente in IDEA 2026.2
-        for (f in channel) {
-            try {
-                f.get()
-                futures++
-                LOG.info("published:$futures")
-            } catch (e: ExecutionException) {
-                notify("Cannot republish ${e}")
-                failures++
-                LOG.info("publish failed:$e")
-                throw (e)
-            }
+    for (f in pending) {
+        try {
+            f.get()
+            futures++
+            LOG.info("published:$futures")
+        } catch (e: ExecutionException) {
+            notify("Cannot republish ${e}")
+            failures++
+            LOG.info("publish failed:$e")
+            throw (e)
         }
-        notify("Produced total futures ${futures}")
     }
+    notify("Produced total futures ${futures}")
     if (failures > 0) {
         notify("failures: $failures")
     }
