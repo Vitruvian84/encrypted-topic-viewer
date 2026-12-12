@@ -1,7 +1,7 @@
 <idea-plugin>
-    <id>io.github.roby84.encrypted-topic-viewer</id>
+    <id>io.github.vitruvian84.encrypted-topic-viewer</id>
     <name>Encrypted Topic Viewer</name>
-    <vendor>Roby84</vendor>
+    <vendor>Vitruvian84</vendor>
 
     <description><![CDATA[
         <p>Browse Kafka topics and read messages whose value is encrypted with AES-GCM and contains an Avro record.</p>

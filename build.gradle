@@ -4,7 +4,7 @@ plugins {
     id 'org.jetbrains.intellij.platform' version '2.20.1'
 }
 
-group 'io.github.roby84'
+group 'io.github.vitruvian84'
 version '1.1.4'
 
 processResources {
